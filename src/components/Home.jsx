@@ -1,4 +1,5 @@
 import { photographer } from "../data/works"
+import HeroCarousel from "./HeroCarousel"
 
 export default function Home({
   works,
@@ -9,18 +10,9 @@ export default function Home({
   onHover,
   onOpen,
 }) {
-  const preview = hovered || works[0]
-
   return (
     <section className="home">
-      <div className="hero">
-        <img
-          className="hero__image"
-          src={preview.cover}
-          alt=""
-          key={preview.id}
-        />
-        <div className="hero__veil" />
+      <HeroCarousel works={works} selected={hovered} onChange={onHover}>
         <div className="hero__copy">
           <p className="eyebrow">Independent photographer</p>
           <h1>
@@ -33,7 +25,7 @@ export default function Home({
             London · Milan · Paris · Seoul
           </p>
         </div>
-      </div>
+      </HeroCarousel>
 
       <div className="index">
         <div className="index__meta">

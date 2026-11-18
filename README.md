@@ -4,14 +4,7 @@ Personal portfolio site. Fashion week street portraits (London, Milan, Paris, Se
 
 Stack: **HTML, CSS, JavaScript, React** (Vite).
 
-## Run
-
-```bash
-npm install
-npm run dev
-```
-
-Open the local URL (usually http://localhost:5173/).
+https://photographer-portfolio-website-one.vercel.app/
 
 ## Contact
 
