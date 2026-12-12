@@ -1,15 +1,40 @@
-import { useCallback, useEffect, useRef, useState } from "react"
+import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 
-export default function HeroCarousel({ works, selected, onChange, children }) {
+export default function HeroCarousel({
+  works,
+  selected,
+  selectedPhotoIndex = 0,
+  onChange,
+  children,
+}) {
   const heroRef = useRef(null)
+  const frameRef = useRef(null)
   const gestureRef = useRef(null)
   const transitionRef = useRef(null)
   const [motion, setMotion] = useState(null)
-  const index = Math.max(0, works.findIndex((work) => work.id === selected?.id))
-  const preview = works[index]
-  const selectionKey = `${works.map((work) => work.id).join(",")}:${preview?.id}`
+
+  const allSlides = useMemo(
+    () =>
+      works.flatMap((work) =>
+        work.images.map((src, photoIndex) => ({
+          id: `${work.id}:${photoIndex}`,
+          src,
+          work,
+          photoIndex,
+        })),
+      ),
+    [works],
+  )
+
+  const matchedIndex = allSlides.findIndex(
+    (slide) => slide.work.id === selected?.id && slide.photoIndex === selectedPhotoIndex,
+  )
+  const fallbackIndex = allSlides.findIndex((slide) => slide.work.id === selected?.id)
+  const index = Math.max(0, matchedIndex !== -1 ? matchedIndex : fallbackIndex)
+  const preview = allSlides[index]
+  const selectionKey = `${allSlides.length}:${preview?.id}`
   const currentMotion = motion?.source === selectionKey ? motion : null
-  const canNavigate = works.length > 1
+  const canNavigate = allSlides.length > 1
 
   const finishTransition = useCallback(() => {
     const pending = transitionRef.current
@@ -17,26 +42,26 @@ export default function HeroCarousel({ works, selected, onChange, children }) {
 
     transitionRef.current = null
     setMotion(null)
-    if (pending.work) onChange(pending.work)
+    if (pending.slide) onChange(pending.slide.work, pending.slide.photoIndex)
   }, [selectionKey, onChange])
 
   const navigate = useCallback((step) => {
     if (!canNavigate || gestureRef.current || transitionRef.current?.source === selectionKey) return
 
-    const work = step ? works[(index + step + works.length) % works.length] : null
+    const slide = step ? allSlides[(index + step + allSlides.length) % allSlides.length] : null
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
       setMotion(null)
-      if (work) onChange(work)
+      if (slide) onChange(slide.work, slide.photoIndex)
       return
     }
 
-    transitionRef.current = { source: selectionKey, work }
+    transitionRef.current = { source: selectionKey, slide }
     setMotion({
       source: selectionKey,
-      offset: -step * heroRef.current.clientWidth,
+      offset: -step * (frameRef.current?.clientWidth || heroRef.current.clientWidth),
       settling: true,
     })
-  }, [canNavigate, index, onChange, selectionKey, works])
+  }, [allSlides, canNavigate, index, onChange, selectionKey])
 
   useEffect(() => {
     if (!currentMotion?.settling) return
@@ -105,9 +130,10 @@ export default function HeroCarousel({ works, selected, onChange, children }) {
     }
     if (gesture.axis !== "x") return
 
+    const frameWidth = frameRef.current?.clientWidth || event.currentTarget.clientWidth
     setMotion({
       source: selectionKey,
-      offset: Math.max(-event.currentTarget.clientWidth, Math.min(event.currentTarget.clientWidth, x)),
+      offset: Math.max(-frameWidth, Math.min(frameWidth, x)),
       settling: false,
     })
   }
@@ -122,8 +148,9 @@ export default function HeroCarousel({ works, selected, onChange, children }) {
     }
     if (gesture.source !== selectionKey || gesture.axis !== "x") return
 
+    const frameWidth = frameRef.current?.clientWidth || event.currentTarget.clientWidth
     const distance = event.clientX - gesture.x
-    const threshold = Math.max(40, Math.min(100, event.currentTarget.clientWidth * 0.14))
+    const threshold = Math.max(40, Math.min(100, frameWidth * 0.14))
     navigate(!cancelled && Math.abs(distance) >= threshold ? (distance < 0 ? 1 : -1) : 0)
   }
 
@@ -139,67 +166,79 @@ export default function HeroCarousel({ works, selected, onChange, children }) {
       aria-roledescription="carousel"
       aria-label="Selected work photographs"
       tabIndex={0}
-      onPointerDown={handlePointerDown}
-      onPointerMove={handlePointerMove}
-      onPointerUp={releasePointer}
-      onPointerCancel={(event) => releasePointer(event, true)}
-      onLostPointerCapture={(event) => releasePointer(event, true)}
     >
       <div
-        key={selectionKey}
-        className={`hero__track ${currentMotion?.settling ? "hero__track--settling" : ""}`}
-        style={{ transform: `translate3d(${currentMotion?.offset || 0}px, 0, 0)` }}
-        onTransitionEnd={(event) => {
-          if (event.target === event.currentTarget && event.propertyName === "transform") {
-            finishTransition()
-          }
-        }}
+        className="hero__stage"
+        onPointerDown={handlePointerDown}
+        onPointerMove={handlePointerMove}
+        onPointerUp={releasePointer}
+        onPointerCancel={(event) => releasePointer(event, true)}
+        onLostPointerCapture={(event) => releasePointer(event, true)}
       >
-        {slides.map((position) => {
-          const work = works[(index + position + works.length) % works.length]
-          return (
-            <img
-              key={`${position}:${work.id}`}
-              className="hero__image"
-              src={work.cover}
-              alt={position === 0 ? `${work.title} photograph` : ""}
-              aria-hidden={position !== 0}
-              draggable={false}
-              fetchPriority={position === 0 ? "high" : "low"}
-              style={{
-                transform: `translateX(${position * 100}%)`,
-                objectPosition: work.coverPosition || "50% 24%",
-              }}
-            />
-          )
-        })}
+        <div ref={frameRef} className="hero__frame">
+          <div
+            key={selectionKey}
+            className={`hero__track ${currentMotion?.settling ? "hero__track--settling" : ""}`}
+            style={{ transform: `translate3d(${currentMotion?.offset || 0}px, 0, 0)` }}
+            onTransitionEnd={(event) => {
+              if (event.target === event.currentTarget && event.propertyName === "transform") {
+                finishTransition()
+              }
+            }}
+          >
+            {slides.map((position) => {
+              const slide = allSlides[(index + position + allSlides.length) % allSlides.length]
+              return (
+                <img
+                  key={`${position}:${slide.id}`}
+                  className="hero__image"
+                  src={slide.src}
+                  alt={
+                    position === 0
+                      ? `${slide.work.title} photograph ${slide.photoIndex + 1} of ${slide.work.images.length}`
+                      : ""
+                  }
+                  aria-hidden={position !== 0}
+                  draggable={false}
+                  decoding="async"
+                  fetchPriority={position === 0 ? "high" : "low"}
+                  style={{ transform: `translateX(${position * 100}%)` }}
+                />
+              )
+            })}
+          </div>
+        </div>
+
+        <div className="hero__arrows">
+          <button
+            className="hero__arrow hero__arrow--previous"
+            type="button"
+            aria-label="Previous photograph"
+            disabled={!canNavigate}
+            onClick={() => navigate(-1)}
+          >
+            <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+              <path d="m14 5-7 7 7 7" />
+            </svg>
+          </button>
+          <button
+            className="hero__arrow hero__arrow--next"
+            type="button"
+            aria-label="Next photograph"
+            disabled={!canNavigate}
+            onClick={() => navigate(1)}
+          >
+            <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+              <path d="m10 5 7 7-7 7" />
+            </svg>
+          </button>
+        </div>
       </div>
-      <div className="hero__veil" />
+
       {children}
-      <button
-        className="hero__arrow hero__arrow--previous"
-        type="button"
-        aria-label="Previous photograph"
-        disabled={!canNavigate}
-        onClick={() => navigate(-1)}
-      >
-        <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
-          <path d="m14 5-7 7 7 7" />
-        </svg>
-      </button>
-      <button
-        className="hero__arrow hero__arrow--next"
-        type="button"
-        aria-label="Next photograph"
-        disabled={!canNavigate}
-        onClick={() => navigate(1)}
-      >
-        <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
-          <path d="m10 5 7 7-7 7" />
-        </svg>
-      </button>
+
       <p className="sr-only" aria-live="polite" aria-atomic="true">
-        {preview.title}, photograph {index + 1} of {works.length}
+        {preview.work.title}, photograph {preview.photoIndex + 1} of {preview.work.images.length} ({index + 1} of {allSlides.length})
       </p>
     </div>
   )

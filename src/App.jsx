@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useState } from "react"
-import { categories, works } from "./data/works"
+import { useEffect, useState } from "react"
+import { works } from "./data/works"
 import Loader from "./components/Loader"
 import Cursor from "./components/Cursor"
 import Nav from "./components/Nav"
@@ -14,18 +14,8 @@ export default function App() {
   const [ready, setReady] = useState(false)
   const [page, setPage] = useState("home")
   const [activeId, setActiveId] = useState(null)
-  const [filter, setFilter] = useState("All")
   const [hovered, setHovered] = useState(works[0])
   const [cursor, setCursor] = useState({ x: 0, y: 0, label: "", visible: false })
-
-  const filtered = useMemo(
-    () => (filter === "All" ? works : works.filter((w) => w.category === filter)),
-    [filter],
-  )
-
-  useEffect(() => {
-    setHovered(filtered[0] || works[0])
-  }, [filtered])
 
   const activeWork = works.find((w) => w.id === activeId)
 
@@ -96,10 +86,7 @@ export default function App() {
       <main>
         {page === "home" && (
           <Home
-            works={filtered}
-            categories={categories}
-            filter={filter}
-            onFilter={setFilter}
+            works={works}
             hovered={hovered}
             onHover={setHovered}
             onOpen={openWork}
