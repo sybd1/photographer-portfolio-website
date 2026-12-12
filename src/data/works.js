@@ -57,6 +57,7 @@ export const works = [
     location: "Seoul",
     category: "Deseral",
     cover: "/photos/deseral_SYB_2731.JPG",
+    coverPosition: "50% 20%",
     images: [
       "/photos/deseral_SYB_2731.JPG",
       "/photos/deseral_SYB_4305.JPG",
@@ -119,6 +120,7 @@ export const works = [
     location: "City",
     category: "Street",
     cover: "/photos/1.jpg",
+    coverPosition: "78% 24%",
     images: ["/photos/1.jpg"],
     note: "Opening spread from the printed portfolio. Street dress, metal steps, a look held just long enough.",
   },

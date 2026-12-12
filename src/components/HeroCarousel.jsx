@@ -81,7 +81,7 @@ export default function HeroCarousel({ works, selected, onChange, children }) {
     if (
       !canNavigate || !event.isPrimary || event.button !== 0 ||
       gestureRef.current || transitionRef.current?.source === selectionKey ||
-      event.target.closest("button, a, input, textarea, select")
+      event.target.closest(".index, button, a, input, textarea, select")
     ) return
 
     gestureRef.current = {
@@ -166,7 +166,10 @@ export default function HeroCarousel({ works, selected, onChange, children }) {
               aria-hidden={position !== 0}
               draggable={false}
               fetchPriority={position === 0 ? "high" : "low"}
-              style={{ transform: `translateX(${position * 100}%)` }}
+              style={{
+                transform: `translateX(${position * 100}%)`,
+                objectPosition: work.coverPosition || "50% 24%",
+              }}
             />
           )
         })}
